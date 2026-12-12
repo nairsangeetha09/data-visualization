@@ -1,0 +1,608 @@
+---
+title: "The Impact of COVID-19 on Global Poverty and Country-level Recovery"
+author: "• Jacob Gyamfi • Sangeetha Nair  •  Gbemileke Olawuyi"
+format: pdf
+echo: false
+warning: false
+message: false
+---
+
+```{r}
+#| message: false
+#| warning: false
+#| output: false
+#| echo: false
+
+library(knitr)
+library(tidyverse)
+library(GGally)
+library(corrplot)
+library(fmsb)
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+library(scales)
+library(countrycode)
+library(fmsb)
+```
+
+# Abstract
+
+The COVID-19 pandemic created major socioeconomic disruptions that threatened decades of progress in global poverty reduction. This study examines changes in global poverty between 2019 and 2023 and investigates country-level recovery patterns following the pandemic. Global poverty and inequality data were combined with the Our World in Data COVID-19 dataset to analyze relationships between poverty, COVID-19 severity, and socioeconomic conditions. Exploratory data analysis methods, including trend analysis, country comparisons, correlation analysis, trellis plots, and parallel coordinates, were applied. Results show substantial variation in poverty outcomes, with some countries experiencing increases while others achieved strong recovery by 2023. The analysis identifies important relationships between poverty and factors such as GDP per capita, human development, inequality, and unemployment. Findings highlight the uneven impacts of COVID-19 and the importance of economic resilience and social protection systems in future crises.
+
+# Introduction
+
+Before COVID-19, global poverty reduction had improved through economic growth, education expansion, healthcare access, and poverty reduction policies. However, the pandemic interrupted this progress by causing economic disruptions, employment losses, income reductions, and increased vulnerability among informal workers [1]. The World Bank reported that COVID-19 resulted in the first rise in global extreme poverty in over two decades, reversing previous poverty reduction gains [1]. The impacts were especially severe in low- and middle-income countries due to limited fiscal resources, weaker healthcare systems, and reduced social protection capacity [2]. Although the pandemic affected all countries, socioeconomic consequences varied significantly based on economic conditions and resilience. High-income countries generally recovered faster due to stronger healthcare systems, larger fiscal support programs, and effective income protection measures [3]. In contrast, developing economies experienced slower recovery because of structural vulnerabilities, informal employment dependence, and limited government intervention capacity. Understanding these differences is essential for evaluating global economic resilience and identifying factors influencing post-pandemic recovery. This study examines global poverty changes between 2019 and 2023 and investigates how COVID-19 severity, economic development, inequality, and social conditions influenced country-level recovery patterns.
+
+This study investigates the following research questions:
+
+- How did global poverty change between 2019 and 2023 following the COVID-19 pandemic?
+
+- Which countries experienced the largest poverty increases or strongest recovery after the pandemic?
+
+- What relationships exist between COVID-19 severity and poverty outcomes?
+
+- How do socioeconomic conditions influence differences in recovery patterns?
+
+# Previous Work
+
+Previous studies show that COVID-19 significantly disrupted global poverty reduction efforts by increasing income losses, unemployment, and economic instability [1]. The World Bank reported that the pandemic reversed progress toward global development targets by pushing millions into poverty. Research from international organizations highlights that impacts were uneven, with low-income economies facing greater challenges due to reliance on vulnerable informal employment and limited fiscal capacity [2]. Limited healthcare access, vaccine availability, and government support further contributed to slower recovery in developing regions [4]. Beyond pandemic effects, socioeconomic conditions such as GDP per capita, human development, inequality, and institutional capacity influenced countries’ ability to withstand economic shocks [5]. Previous studies also indicate that COVID-19 mortality alone cannot explain differences in poverty outcomes, as recovery depended on economic structures, social protection systems, labour markets, and policy responses [3]. Building on this literature, this study integrates poverty, COVID-19, and socioeconomic indicators to examine how multiple factors influenced country-level recovery patterns.
+
+# Methodology
+
+## Data Sources
+
+Two publicly available datasets obtained from Kaggle were used in this analysis:
+
+1. Global Poverty and Economic Inequality Dataset (https://www.kaggle.com/datasets/hamnamunir/global-poverty-and-economic-inequality-2015-2024)
+2. Our World in Data COVID-19 Dataset (https://www.kaggle.com/datasets/thedevastator/global-covid-19-data?resource=download)
+
+The poverty dataset contains country-level socioeconomic indicators, including poverty rate, GDP per capita, Gini coefficient, Human Development Index (HDI), unemployment rate, inflation rate, and other development indicators.
+
+The COVID-19 dataset is based on data compiled by Our World in Data, which integrates information from international health organizations and provides country-level indicators related to COVID-19 cases, deaths, vaccination coverage, and population characteristics [6].
+
+## Data Preparation
+
+The datasets were cleaned and merged using country identifiers and year variables. Since COVID-19 records were originally reported as daily observations, the data were aggregated into annual country-level measures.
+
+Annual COVID-19 indicators were calculated by aggregating:
+
+* Total reported cases
+* Total COVID-19 deaths
+* Vaccination coverage
+
+The analysis focused on the period from 2019 to 2023 to capture conditions before the pandemic, the major disruption period, and the early recovery phase.
+
+Missing values were handled during preprocessing before visualization to ensure consistency across countries. 
+
+## Exploratory Data Analysis
+
+The analysis used multiple visualization approaches:
+
+1. Time-series visualization to examine poverty trends.
+2. Bar charts to compare country-level changes.
+3. Scatter plots to investigate relationships between COVID severity and poverty.
+4. Correlation analysis to examine relationships among socioeconomic variables.
+5. Trellis plots and parallel coordinates to explore regional and multivariate patterns.
+
+```{r}
+#| message: false
+#| warning: false
+#| output: false
+#| echo: false
+
+# reading data
+poverty <- read_csv("global_poverty_economic_inequality.csv")
+
+covid <- read.csv("owid-covid-data.csv")
+```
+
+
+
+```{r}
+#| echo: false
+# Keeping data from 2019 to 2023
+poverty <- poverty %>%
+  filter(year >= 2019 & year <= 2023)
+
+```
+
+
+
+```{r}
+#| echo: false
+# converting date
+covid$date <- as.Date(covid$date)
+
+covid$year <- year(covid$date)
+
+covid <- covid %>%
+  filter(year >= 2019 & year <= 2023)
+```
+
+
+```{r}
+#| message: false
+#| warning: false
+
+# Aggregate COVID data by country and year
+covid_yearly <- covid %>%
+  group_by(location, year) %>%
+  summarise(
+
+    total_cases = max(total_cases, na.rm = TRUE),
+
+    total_deaths = max(total_deaths, na.rm = TRUE),
+
+    people_vaccinated =
+      max(people_vaccinated, na.rm = TRUE),
+
+    population = max(population, na.rm = TRUE),
+
+    .groups = "drop"
+
+  )
+
+covid_yearly <- covid_yearly %>%
+  mutate(location = case_when(
+    location == "United States" ~ "USA",
+    location == "United Kingdom" ~ "UK",
+    location == "Czechia" ~ "Czech Republic",
+    TRUE ~ location
+  ))
+```
+
+
+```{r}
+# merged dataset
+merged <- poverty %>%
+
+  left_join(
+      covid_yearly,
+      by = c("country" = "location",
+             "year")
+  )
+
+```
+
+```{r}
+#| message: false
+#| warning: false
+#| output: false
+
+colSums(is.na(merged))
+```
+
+# Results and Discussion
+
+## Global Poverty Trends During COVID-19
+
+Figure 1 presents the global poverty trend between 2019 and 2023, showing that poverty increased during the early stages of the COVID-19 pandemic because of economic disruption, employment losses, and lockdown measures, consistent with previous findings [1]. Poverty declined after 2021, indicating gradual global recovery supported by economic reopening, vaccination programs, labour-market improvements, and government interventions. However, recovery remained uneven across countries, with some regions continuing to experience poverty levels above those observed before the pandemic. These findings answer the first research question by demonstrating that COVID-19 temporarily reversed global poverty reduction progress, while the pace of recovery depended largely on country-level economic resilience.
+
+**Figure 1 shows that the pandemic represented a temporary global setback rather than a permanent reversal of poverty reduction, although many countries experienced prolonged effects.**
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3
+
+#| echo: false
+
+ggplot(merged,
+       aes(x = year,
+           y = poverty_rate_pct,
+           group = country)) +
+
+  geom_line(alpha = 0.25, color = "grey60") +
+
+  stat_summary(aes(group = 1),
+               fun = mean,
+               geom = "line",
+               linewidth = 1.3,
+               color = "blue") +
+
+  stat_summary(aes(group = 1),
+               fun = mean,
+               geom = "point",
+               size = 3,
+               color = "red") +
+
+  scale_x_continuous(breaks = 2019:2023) +
+
+  labs(
+    title = "Figure 1: Global Poverty Trend (2019–2023)",
+    x = "Year",
+    y = "Poverty Rate (%)"
+  ) +
+
+  theme_minimal(base_size = 12)
+```
+
+## Country-Level Differences in Poverty Change
+
+Figure 2 compares countries with the largest poverty changes between 2019 and 2023, showing substantial variation in pandemic impacts across countries. Some countries experienced significant poverty increases due to lower economic resilience, vulnerable employment sectors, limited fiscal capacity, and weaker social protection systems. In contrast, others reduced poverty through stronger economic recovery, government assistance, and improved labour-market conditions. Countries with greater institutional capacity were better able to support households and accelerate recovery, consistent with previous research [2]. These differences demonstrate that COVID-19 produced diverse poverty trajectories shaped by existing socioeconomic conditions rather than a uniform global effect.
+
+```{r}
+#| fig-width: 4
+#| fig-height: 2
+
+
+poverty_change <- merged %>%
+  group_by(country) %>%
+  summarise(
+    poverty_change = last(poverty_rate_pct) - first(poverty_rate_pct),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(abs(poverty_change))) %>%
+  slice(1:15)
+
+ggplot(poverty_change,
+       aes(x = reorder(country, poverty_change),
+           y = poverty_change,
+           fill = poverty_change > 0)) +
+
+  geom_col() +
+
+  coord_flip() +
+
+  scale_fill_manual(values = c("steelblue", "firebrick"),
+                    guide = "none") +
+
+  labs(
+    title = "Figure 2: Top 15 Countries with Largest Poverty Changes",
+    x = "",
+    y = "Change in Poverty Rate (%)"
+  ) +
+
+  theme_minimal()
+```
+
+## Relationship Between COVID-19 Severity and Poverty
+
+Figure 3 examines the relationship between COVID-19 mortality and poverty rates, showing a relatively weak and complex association. While severe pandemic impacts contributed to economic disruption, mortality alone did not explain differences in poverty outcomes. Countries with high COVID-19 deaths did not always experience the largest poverty increases, indicating that socioeconomic factors played a critical role. Variables such as GDP per capita, government support, employment structure, and inequality influenced recovery capacity. Wealthier countries were generally better positioned to implement fiscal interventions and protect household incomes, reducing poverty impacts [3]. Overall, COVID-19 severity represented only one factor within a broader socioeconomic system affecting poverty outcomes.
+
+```{r}
+#| fig-width: 4
+#| fig-height: 2
+
+
+ggplot(
+  merged %>%
+    filter(!is.na(total_deaths),
+           !is.na(population)),
+  aes(
+    x = (total_deaths/population)*100000,
+    y = poverty_rate_pct
+  )
+) +
+geom_point(alpha=.5) +
+geom_smooth(method="lm") +
+scale_x_log10() +
+labs(
+ title="Figure 3: COVID-19 Mortality and Poverty Rate",
+ x="COVID deaths per 100,000 population (log scale)",
+ y="Poverty Rate (%)"
+) +
+theme_minimal()
+```
+
+## Socioeconomic Factors Associated With Poverty Outcomes
+
+Figure 4 presents the correlation matrix examining relationships among poverty, inequality, economic development, and COVID-related indicators. The strongest associations show that GDP per capita and HDI are negatively correlated with poverty, indicating that countries with higher economic development and living standards generally experience lower poverty levels. Inequality also demonstrates the importance of income distribution, as higher inequality may increase poverty vulnerability. COVID-19 indicators show weaker relationships with poverty compared with socioeconomic factors, suggesting that pandemic severity alone was insufficient to explain poverty changes. Overall, Figure 4 highlights that poverty outcomes were strongly influenced by long-term structural conditions rather than short-term health impacts alone.\
+
+```{r}
+#| fig-width: 5
+#| fig-height: 3
+
+cor_data <- merged %>%
+  select(
+    poverty_rate_pct,
+    gini_coefficient,
+    gdp_per_capita_usd,
+    hdi_score,
+    unemployment_rate_pct,
+    inflation_rate_pct,
+    total_cases
+  ) %>%
+  drop_na()
+
+cor_matrix <- cor(cor_data)
+
+colnames(cor_matrix) <- c(
+"Poverty",
+"Gini",
+"GDP",
+"HDI",
+"Unemployment",
+"Inflation",
+"Cases"
+)
+
+rownames(cor_matrix) <- colnames(cor_matrix)
+
+corrplot(
+ cor_matrix,
+ method="color",
+ type="upper",
+ addCoef.col="black",
+ tl.col="black",
+ tl.srt=45,
+ number.cex=.7,
+ title = "Figure 4: Correlation Matrix of Poverty, Economic, and 
+ COVID-19 Indicators",
+ mar = c(0, 0, 2, 0)
+)
+
+
+
+```
+
+
+## Regional Recovery Patterns
+
+Figure 5 presents regional poverty trends using a trellis plot, highlighting differences in recovery patterns across regions. Regions with stronger economic conditions generally achieved faster stabilization due to stronger labour markets, greater vaccination access, and higher government support capacity. In contrast, regions such as Sub-Saharan Africa and parts of South Asia experienced slower recovery because of structural challenges, including limited fiscal resources and vulnerable employment. These regional differences demonstrate that poverty recovery was influenced by both pandemic impacts and existing development inequalities. Overall, COVID-19 amplified socioeconomic disparities between regions.
+
+
+```{r}
+recovery <- merged %>%
+  group_by(country, year) %>%
+  summarise(
+    poverty_rate_pct = mean(poverty_rate_pct, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+recovery <- recovery %>%
+  pivot_wider(
+    names_from = year,
+    values_from = poverty_rate_pct
+  )
+recovery <- recovery %>%
+  mutate(
+    recovery_rate = (`2023` - `2019`)
+  )
+```
+
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3
+
+
+ggplot(merged,
+       aes(x = year,
+           y = poverty_rate_pct,
+           group = country)) +
+
+  geom_line(alpha = 0.3, color = "steelblue") +
+
+  stat_summary(aes(group = 1),
+               fun = mean,
+               geom = "line",
+               linewidth = 1,
+               color = "red") +
+
+  facet_wrap(~ region, scales = "free_y") +
+
+  scale_x_continuous(breaks = 2020:2023) +
+
+  labs(
+    title = "Figure 5: Poverty Trends Across Regions (Trellis Plot)",
+    x = "Year",
+    y = "Poverty Rate (%)"
+  ) +
+
+  theme_minimal()
+```
+
+
+## Countries With Strongest Recovery
+
+Figure 6 identifies countries with the largest reductions in poverty between 2019 and 2023, demonstrating varied recovery outcomes after the pandemic shock. These improvements suggest that some countries successfully restored household incomes through economic recovery, labour-market reopening, and increased economic activity. However, poverty reductions should be interpreted within the context of initial conditions, as changes may reflect recovery from unusually high pandemic-period poverty levels or measurement differences. The results highlight that effective recovery depends on both short-term crisis responses and long-term socioeconomic resilience.
+
+```{r}
+#| fig-width: 4
+#| fig-height: 2
+
+
+top_recovery <- recovery %>%
+  arrange(recovery_rate) %>%
+  slice(1:15)
+
+ggplot(top_recovery,
+       aes(x = reorder(country, recovery_rate),
+           y = recovery_rate)) +
+
+  geom_col(fill = "forestgreen") +
+
+  coord_flip() +
+
+  labs(
+    title = "Figure 6: Countries with the Strongest Poverty Recovery",
+    x = "",
+    y = "Change in Poverty Rate (2023 − 2019)"
+  ) +
+
+  theme_minimal()
+```
+
+## Multivariate Regional Comparison
+
+Figure 7 presents a parallel coordinates visualization comparing regional poverty and recovery indicators in 2023. The results demonstrate that recovery outcomes are multidimensional and cannot be explained by a single indicator. Poverty, GDP per capita, inequality, HDI, unemployment, and vaccination coverage interact to shape recovery patterns. Regions with higher GDP per capita and HDI generally showed lower poverty levels and stronger recovery characteristics. Overall, the visualization indicates that COVID-19 recovery was influenced by a combination of economic, social, and health-related factors rather than pandemic severity alone.
+
+```{r}
+#| fig-width: 10
+#| fig-height: 3
+
+
+region_parallel <- merged %>%
+  filter(year == 2023) %>%
+  group_by(region) %>%
+  summarise(
+    poverty_rate_pct = mean(poverty_rate_pct, na.rm = TRUE),
+    gdp_per_capita_usd = mean(gdp_per_capita_usd, na.rm = TRUE),
+    gini_coefficient = mean(gini_coefficient, na.rm = TRUE),
+    hdi_score = mean(hdi_score, na.rm = TRUE),
+    unemployment_rate_pct = mean(unemployment_rate_pct, na.rm = TRUE),
+    vaccination_rate = mean(
+      people_vaccinated / population * 100,
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  )
+
+region_scaled <- region_parallel
+
+region_scaled[, 2:7] <- scale(region_scaled[, 2:7])
+
+ggparcoord(
+  data = region_scaled,
+  columns = 2:7,
+  groupColumn = "region",
+  scale = "uniminmax",
+  alphaLines = 0.9,
+  showPoints = TRUE
+) +
+  labs(
+    title = "Figure 7: Regional Comparison of Poverty and COVID Recovery Indicators (2023)",
+    x = "Indicators",
+    y = "Standardized Value",
+    colour = "Region"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "right",
+
+    # Smaller legend
+    legend.text = element_text(size = 10),
+    legend.title = element_text(size = 12),
+
+    # Smaller axis labels
+    axis.text = element_text(size = 10),
+    axis.title = element_text(size = 12),
+
+    # Title adjustment
+    plot.title = element_text(size = 18, face = "bold"),
+   
+    # Increase plot width visually
+    plot.margin = margin(10, 30, 10, 10)
+  )
+```
+
+## Country-Level Comparison of Recovery Profiles
+
+Figure 8 presents a radar chart comparing selected countries across socioeconomic and COVID-19 recovery indicators in 2023. The visualization provides a multidimensional assessment of recovery capacity by examining poverty, GDP per capita, HDI, unemployment, and vaccination coverage simultaneously. Countries with higher economic development, such as Canada and the United States, generally demonstrated stronger resilience through higher GDP and HDI levels. In contrast, countries such as Ghana and India showed different recovery profiles influenced by economic structure, labour conditions, and development levels. The results highlight that recovery cannot be measured using a single indicator, as poverty reduction depends on the interaction of multiple socioeconomic factors.
+
+```{r}
+radar_data <- merged %>%
+  filter(year == 2023) %>%
+  filter(country %in% c("Canada",
+                        "USA",
+                        "India",
+                        "Brazil",
+                        "Ghana")) %>%
+  group_by(country) %>%
+  summarise(
+    Poverty = mean(poverty_rate_pct, na.rm = TRUE),
+    GDP = mean(gdp_per_capita_usd, na.rm = TRUE),
+    HDI = mean(hdi_score, na.rm = TRUE),
+    Unemployment = mean(unemployment_rate_pct, na.rm = TRUE),
+    Vaccination = mean(people_vaccinated / population * 100,
+                       na.rm = TRUE)
+  )
+
+radar_scaled <- radar_data
+radar_scaled[-1] <- lapply(radar_scaled[-1], function(x) {
+  (x - min(x)) / (max(x) - min(x))
+})
+
+radar_plot <- rbind(
+  rep(1, 5),
+  rep(0, 5),
+  radar_scaled[, -1]
+)
+
+rownames(radar_plot) <- c(
+  "Max",
+  "Min",
+  radar_scaled$country
+)
+```
+```{r}
+#| fig-width: 6
+#| fig-height: 3
+
+par(mar=c(2,2,3,2))
+radarchart(
+  radar_plot,
+
+  axistype = 1,
+
+  pcol = c("red",
+           "blue",
+           "green",
+           "purple",
+           "orange"),
+
+  pfcol = scales::alpha(
+    c("red",
+      "blue",
+      "green",
+      "purple",
+      "orange"),
+    0.2
+  ),
+
+  plwd = 2,
+
+  cglcol = "grey",
+
+  cglty = 1,
+
+  axislabcol = "black",
+
+  vlcex = 0.7,
+  
+  plty = 1,
+
+  title = "Figure 8: Comparison of Selected Countries (2023)"
+
+)
+
+legend(
+  "topright",
+  legend = radar_scaled$country,
+  col = c("red",
+          "blue",
+          "green",
+          "purple",
+          "orange"),
+  lwd = 2,
+  bty = "n"
+)
+```
+
+
+# Conclusion
+
+This study examined global poverty changes between 2019 and 2023 following COVID-19 and investigated factors influencing differences in country-level recovery patterns. The findings show that the pandemic disrupted global poverty reduction progress, with poverty increasing during the initial period due to economic restrictions, employment losses, and reduced economic activity. However, recovery after 2021 varied across countries, reflecting differences in national resilience and socioeconomic conditions. GDP per capita and HDI showed strong negative relationships with poverty, indicating that economically developed countries were better positioned to manage and recover from the crisis. COVID-19 mortality alone had a limited relationship with poverty outcomes, suggesting that broader economic and social factors played a greater role. Inequality, labour-market conditions, government interventions, and social protection systems influenced recovery trajectories. Regional and country-level analyses demonstrate that recovery was uneven, with vulnerable regions experiencing longer-lasting impacts. Overall, the results highlight the importance of strengthening economic resilience, healthcare capacity, education, and social protection systems before future crises. Future research should incorporate additional factors such as government stimulus, vaccine inequality, and employment recovery indicators to better understand post-pandemic recovery pathways.
+
+\newpage
+
+# References
+
+[1] World Bank, “COVID-19 to Add as Many as 150 Million Extreme Poor by 2021,” 
+The World Bank, Washington, DC, USA, 2020.
+
+[2] United Nations Development Programme, “COVID-19 and Human Development: 
+Assessing the Crisis, Envisioning the Recovery,” UNDP, New York, NY, USA, 2020.
+
+[3] International Monetary Fund, “World Economic Outlook: Managing Divergent 
+Recoveries,” IMF, Washington, DC, USA, 2021.
+
+[4] World Health Organization, “WHO Coronavirus (COVID-19) Dashboard,” 
+WHO, Geneva, Switzerland, 2023.
+
+[5] OECD, “The Territorial Impact of COVID-19: Managing the Crisis Across Levels 
+of Government,” Organisation for Economic Co-operation and Development, Paris, France, 2020.
+
+[6] M. Roser, H. Ritchie, E. Ortiz-Ospina, and J. Hasell, “Coronavirus Pandemic 
+(COVID-19),” Our World in Data, 2023.
