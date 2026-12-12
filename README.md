@@ -76,7 +76,9 @@ install.packages(c(
 
 ### 3. Render the PDF
 
-From the repository root, run the following commands in a terminal.
+**In RStudio**, open [code/COVID_Poverty_Analysis.qmd](code/COVID_Poverty_Analysis.qmd), choose **Session > Set Working Directory > To Source File Location**, then click **Render** to generate the PDF.
+
+**In a terminal**, run these commands from the repository root.
 
 ```sh
 quarto check knitr
